@@ -1,0 +1,22 @@
+{
+  "name": "tolaram-digital-workflow",
+  "version": "1.0.0",
+  "description": "Interactive campaign management workflow system for Tolaram Digital",
+  "main": "index.html",
+  "scripts": {
+    "start": "npx http-server -p 8888 -o",
+    "deploy": "netlify deploy --prod"
+  },
+  "keywords": [
+    "campaign-management",
+    "workflow",
+    "digital-marketing",
+    "tolaram"
+  ],
+  "author": "Tolaram Digital Team",
+  "license": "PROPRIETARY",
+  "devDependencies": {
+    "http-server": "^14.1.1",
+    "netlify-cli": "^17.0.0"
+  }
+}

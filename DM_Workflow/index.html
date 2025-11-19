@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tolaram Digital Workflow - Campaign Management System</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        .workflow-step {
+            transition: all 0.3s ease;
+        }
+        .workflow-step:hover {
+            transform: translateY(-2px);
+        }
+        .active-step {
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.3);
+        }
+        .brand-red {
+            background-color: #DC2626;
+        }
+        .brand-gray {
+            background-color: #9CA3AF;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // Sample data
+        const initialCampaigns = [
+            {
+                id: 1,
+                brand: 'Addmie',
+                name: 'Back-to-School',
+                objectives: ['Awareness', 'Reach'],
+                startDate: '2024-10-01',
+                endDate: '2024-10-14',
+                platforms: ['Meta (Facebook/Instagram)'],
+                budget: 300000,
+                spend: 295000,
+                status: 'Completed',
+                owner: 'Tomiwa',
+                stage: 5
+            },
+            {
+                id: 2,
+                brand: 'Colgate',
+                name: 'Whitening Boost',
+                objectives: ['Engagement', 'Conversion'],
+                startDate: '2024-10-03',
+                endDate: '2024-10-20',
+                platforms: ['TikTok', 'YouTube'],
+                budget: 500000,
+                spend: 480000,
+                status: 'Ongoing',
+                owner: 'Lafe',
+                stage: 4
+            }
+        ];
+
+        const brands = ['Addmie', 'Colgate', 'Lush Hair', 'Hypo'];
+        const reps = {
+            'Addmie': 'Tomiwa',
+            'Colgate': 'Lafe',
+            'Lush Hair': 'Oyin',
+            'Hypo': 'Team Member'
+        };
+
+        const objectives = [
+            'Awareness',
+            'Reach',
+            'Engagement',
+            'Clicks',
+            'Views',
+            'Conversion',
+            'Profile Visits',
+            'Page Likes/Follows',
+            'TruePlays'
+        ];
+
+        const platforms = [
+            'Meta (Facebook/Instagram)',
+            'TikTok',
+            'YouTube',
+            'Google Display',
+            'LinkedIn',
+            'Twitter/X',
+            'Snapchat',
+            'Pinterest'
+        ];
+
+        const workflowStages = [
+            { id: 1, name: 'Briefing', color: 'red', icon: 'fa-file-alt', description: 'Brand team provides detailed brief' },
+            { id: 2, name: 'Team Response', color: 'gray', icon: 'fa-users', description: 'Digital team reviews and validates' },
+            { id: 3, name: 'Approval', color: 'red', icon: 'fa-check-circle', description: 'Central team approves campaign' },
+            { id: 4, name: 'Execution', color: 'gray', icon: 'fa-rocket', description: 'Campaign execution and monitoring' },
+            { id: 5, name: 'Reporting', color: 'red', icon: 'fa-chart-line', description: 'Performance analysis and insights' }
+        ];
+
+        function App() {
+            const [isLoggedIn, setIsLoggedIn] = useState(false);
+            const [currentUser, setCurrentUser] = useState(null);
+            const [activeView, setActiveView] = useState('dashboard');
+            const [campaigns, setCampaigns] = useState(initialCampaigns);
+            const [selectedCampaign, setSelectedCampaign] = useState(null);
+            const [uploadedFiles, setUploadedFiles] = useState({});
+            const [showQuickActions, setShowQuickActions] = useState(false);
+            const [formData, setFormData] = useState({
+                brand: '',
+                name: '',
+                objectives: [],
+                startDate: '',
+                endDate: '',
+                platforms: [],
+                budget: '',
+                targetAudience: '',
+                creativeAssets: '',
+                uploadedDoc: null
+            });
+
+            const formatCurrency = (amount) => {
+                return new Intl.NumberFormat('en-NG', {
+                    style: 'currency',
+                    currency: 'NGN',
+                    minimumFractionDigits: 0
+                }).format(amount);
+            };
+
+            const handleInputChange = (e) => {
+                setFormData({
+                    ...formData,
+                    [e.target.name]: e.target.value
+                });
+            };
+
+            const handleObjectiveChange = (objective) => {
+                const currentObjectives = formData.objectives;
+                if (currentObjectives.includes(objective)) {
+                    setFormData({
+                        ...formData,
+                        objectives: currentObjectives.filter(o => o !== objective)
+                    });
+                } else {
+                    setFormData({
+                        ...formData,
+                        objectives: [...currentObjectives, objective]
+                    });
+                }
+            };
+
+            const handlePlatformChange = (platform) => {
+                const currentPlatforms = formData.platforms;
+                if (currentPlatforms.includes(platform)) {
+                    setFormData({
+                        ...formData,
+                        platforms: currentPlatforms.filter(p => p !== platform)
+                    });
+                } else {
+                    setFormData({
+                        ...formData,
+                        platforms: [...currentPlatforms, platform]
+                    });
+                }
+            };
+
+            const handleLogin = (username, password, role) => {
+                // Mock authentication - in production, this would call an API
+                const user = {
+                    username,
+                    role, // 'brand', 'digital_rep', 'central', 'ads_ops', 'admin'
+                    name: username,
+                    brands: role === 'brand' ? [username] : ['Addmie', 'Colgate', 'Lush Hair', 'Hypo']
+                };
+                setCurrentUser(user);
+                setIsLoggedIn(true);
+            };
+
+            const handleLogout = () => {
+                setCurrentUser(null);
+                setIsLoggedIn(false);
+                setActiveView('dashboard');
+            };
+
+            const uploadDocumentToCampaign = (campaignId, file) => {
+                const docData = {
+                    name: file.name,
+                    size: file.size,
+                    type: file.type,
+                    uploadDate: new Date().toISOString()
+                };
+                
+                setCampaigns(campaigns.map(c => 
+                    c.id === campaignId ? { ...c, document: docData } : c
+                ));
+                
+                setUploadedFiles({
+                    ...uploadedFiles,
+                    [campaignId]: docData
+                });
+            };
+
+            const handleFileUpload = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    setFormData({
+                        ...formData,
+                        uploadedDoc: {
+                            name: file.name,
+                            size: file.size,
+                            type: file.type,
+                            uploadDate: new Date().toISOString()
+                        }
+                    });
+                }
+            };
+
+            const approveCampaign = (campaignId) => {
+                setCampaigns(campaigns.map(c => {
+                    if (c.id === campaignId) {
+                        const nextStage = Math.min(c.stage + 1, 5);
+                        let newStatus = c.status;
+                        if (nextStage === 2) newStatus = 'Under Review';
+                        if (nextStage === 3) newStatus = 'Approved';
+                        if (nextStage === 4) newStatus = 'Ongoing';
+                        if (nextStage === 5) newStatus = 'Completed';
+                        return { ...c, stage: nextStage, status: newStatus };
+                    }
+                    return c;
+                }));
+                setSelectedCampaign(null);
+            };
+
+            const rejectCampaign = (campaignId, reason) => {
+                if (confirm(`Reject this campaign? Reason: ${reason || 'Not specified'}`)) {
+                    setCampaigns(campaigns.map(c => 
+                        c.id === campaignId ? { ...c, status: 'Rejected', rejectionReason: reason } : c
+                    ));
+                    setSelectedCampaign(null);
+                }
+            };
+
+            const viewCampaignDetails = (campaign) => {
+                setSelectedCampaign(campaign);
+            };
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                
+                if (formData.objectives.length === 0) {
+                    alert('Please select at least one objective');
+                    return;
+                }
+                
+                if (formData.platforms.length === 0) {
+                    alert('Please select at least one platform');
+                    return;
+                }
+                
+                const newCampaign = {
+                    id: campaigns.length + 1,
+                    ...formData,
+                    budget: parseInt(formData.budget),
+                    spend: 0,
+                    status: 'Pending Approval',
+                    owner: reps[formData.brand] || 'Team Member',
+                    stage: 1,
+                    submittedDate: new Date().toISOString(),
+                    document: formData.uploadedDoc
+                };
+                setCampaigns([...campaigns, newCampaign]);
+                if (formData.uploadedDoc) {
+                    setUploadedFiles({
+                        ...uploadedFiles,
+                        [newCampaign.id]: formData.uploadedDoc
+                    });
+                }
+                setFormData({
+                    brand: '',
+                    name: '',
+                    objectives: [],
+                    startDate: '',
+                    endDate: '',
+                    platforms: [],
+                    budget: '',
+                    targetAudience: '',
+                    creativeAssets: '',
+                    uploadedDoc: null
+                });
+                setActiveView('dashboard');
+                alert('Campaign submitted successfully! It will be reviewed by the digital team.');
+            };
+
+            return (
+                <div className="min-h-screen">
+                    {!isLoggedIn ? (
+                        <LoginPage onLogin={handleLogin} />
+                    ) : (
+                        <>
+                            {/* Header */}
+                            <header className="bg-white shadow-sm border-b-4 border-red-600">
+                                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+                                    <div className="flex justify-between items-center">
+                                        <div>
+                                            <h1 className="text-3xl font-bold text-gray-900">Tolaram Digital</h1>
+                                            <p className="text-sm text-gray-600">Campaign Workflow Management</p>
+                                        </div>
+                                        <div className="flex items-center gap-4">
+                                            <div className="text-right mr-4">
+                                                <p className="text-sm font-medium text-gray-900">{currentUser.name}</p>
+                                                <p className="text-xs text-gray-500 capitalize">{currentUser.role.replace('_', ' ')}</p>
+                                            </div>
+                                            <nav className="flex gap-4">
+                                                <button
+                                                    onClick={() => setActiveView('dashboard')}
+                                                    className={`px-4 py-2 rounded-lg font-medium transition ${
+                                                        activeView === 'dashboard'
+                                                            ? 'bg-red-600 text-white'
+                                                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                                    }`}
+                                                >
+                                                    <i className="fas fa-th-large mr-2"></i>
+                                                    Dashboard
+                                                </button>
+                                                <button
+                                                    onClick={() => setActiveView('workflow')}
+                                                    className={`px-4 py-2 rounded-lg font-medium transition ${
+                                                        activeView === 'workflow'
+                                                            ? 'bg-red-600 text-white'
+                                                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                                    }`}
+                                                >
+                                                    <i className="fas fa-project-diagram mr-2"></i>
+                                                    Workflow
+                                                </button>
+                                                <button
+                                                    onClick={() => setActiveView('create')}
+                                                    className={`px-4 py-2 rounded-lg font-medium transition ${
+                                                        activeView === 'create'
+                                                            ? 'bg-red-600 text-white'
+                                                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                                    }`}
+                                                >
+                                                    <i className="fas fa-plus-circle mr-2"></i>
+                                                    New Campaign
+                                                </button>
+                                                <button
+                                                    onClick={handleLogout}
+                                                    className="px-4 py-2 rounded-lg font-medium bg-gray-100 text-gray-700 hover:bg-gray-200 transition"
+                                                >
+                                                    <i className="fas fa-sign-out-alt mr-2"></i>
+                                                    Logout
+                                                </button>
+                                            </nav>
+                                        </div>
+                                    </div>
+                                </div>
+                            </header>
+
+                            {/* Main Content */}
+                            <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                                {activeView === 'dashboard' && (
+                                    <DashboardView
+                                        campaigns={campaigns}
+                                        formatCurrency={formatCurrency}
+                                        setSelectedCampaign={viewCampaignDetails}
+                                        setActiveView={setActiveView}
+                                        currentUser={currentUser}
+                                        onUploadDocument={uploadDocumentToCampaign}
+                                        onQuickApprove={approveCampaign}
+                                        onQuickReject={rejectCampaign}
+                                    />
+                                )}
+
+                                {activeView === 'workflow' && (
+                                    <WorkflowView
+                                        stages={workflowStages}
+                                        campaigns={campaigns}
+                                        onCampaignClick={viewCampaignDetails}
+                                    />
+                                )}
+
+                                {activeView === 'create' && (
+                                    <CreateCampaignView
+                                        formData={formData}
+                                        handleInputChange={handleInputChange}
+                                        handleObjectiveChange={handleObjectiveChange}
+                                        handlePlatformChange={handlePlatformChange}
+                                        handleFileUpload={handleFileUpload}
+                                        handleSubmit={handleSubmit}
+                                        brands={brands}
+                                        objectives={objectives}
+                                        platforms={platforms}
+                                    />
+                                )}
+                            </main>
+
+                            {/* Campaign Detail Modal */}
+                            {selectedCampaign && (
+                                <CampaignDetailModal
+                                    campaign={selectedCampaign}
+                                    onClose={() => setSelectedCampaign(null)}
+                                    onApprove={approveCampaign}
+                                    onReject={rejectCampaign}
+                                    formatCurrency={formatCurrency}
+                                    currentUser={currentUser}
+                                />
+                            )}
+                        </>
+                    )}
+                </div>
+            );
+        }
+
+        function DashboardView({ campaigns, formatCurrency, setSelectedCampaign, setActiveView, currentUser, onUploadDocument, onQuickApprove, onQuickReject }) {
+            const [showUploadModal, setShowUploadModal] = useState(false);
+            const [selectedForUpload, setSelectedForUpload] = useState(null);
+            const [uploadFile, setUploadFile] = useState(null);
+
+            const totalBudget = campaigns.reduce((sum, c) => sum + c.budget, 0);
+            const totalSpend = campaigns.reduce((sum, c) => sum + c.spend, 0);
+            const activeCampaigns = campaigns.filter(c => c.status === 'Ongoing').length;
+
+            const handleFileSelect = (e) => {
+                setUploadFile(e.target.files[0]);
+            };
+
+            const handleUploadSubmit = () => {
+                if (uploadFile && selectedForUpload) {
+                    onUploadDocument(selectedForUpload, uploadFile);
+                    setShowUploadModal(false);
+                    setUploadFile(null);
+                    setSelectedForUpload(null);
+                    alert('Document uploaded successfully!');
+                }
+            };
+
+            const canApprove = (campaign) => {
+                if (!currentUser) return false;
+                if (campaign.status === 'Rejected' || campaign.stage >= 5) return false;
+                
+                if (currentUser.role === 'admin') return true;
+                if (currentUser.role === 'digital_rep' && campaign.stage === 1) return true;
+                if (currentUser.role === 'central' && campaign.stage === 2) return true;
+                if (currentUser.role === 'ads_ops' && campaign.stage === 3) return true;
+                
+                return false;
+            };
+
+            const canReject = (campaign) => {
+                if (!currentUser) return false;
+                if (campaign.status === 'Rejected' || campaign.stage >= 4) return false;
+                
+                if (currentUser.role === 'admin') return true;
+                if (currentUser.role === 'digital_rep' && campaign.stage === 1) return true;
+                if (currentUser.role === 'central' && campaign.stage === 2) return true;
+                
+                return false;
+            };
+
+            return (
+                <div className="space-y-6">
+                    {/* Stats */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-sm text-gray-600">Total Campaigns</p>
+                                    <p className="text-3xl font-bold text-gray-900">{campaigns.length}</p>
+                                </div>
+                                <div className="bg-red-100 rounded-full p-3">
+                                    <i className="fas fa-bullhorn text-red-600 text-xl"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-sm text-gray-600">Active Campaigns</p>
+                                    <p className="text-3xl font-bold text-gray-900">{activeCampaigns}</p>
+                                </div>
+                                <div className="bg-green-100 rounded-full p-3">
+                                    <i className="fas fa-play-circle text-green-600 text-xl"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-sm text-gray-600">Total Budget</p>
+                                    <p className="text-2xl font-bold text-gray-900">{formatCurrency(totalBudget)}</p>
+                                </div>
+                                <div className="bg-blue-100 rounded-full p-3">
+                                    <i className="fas fa-wallet text-blue-600 text-xl"></i>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="bg-white rounded-lg shadow p-6">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <p className="text-sm text-gray-600">Total Spend</p>
+                                    <p className="text-2xl font-bold text-gray-900">{formatCurrency(totalSpend)}</p>
+                                </div>
+                                <div className="bg-purple-100 rounded-full p-3">
+                                    <i className="fas fa-chart-bar text-purple-600 text-xl"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Campaign Table */}
+                    <div className="bg-white rounded-lg shadow overflow-hidden">
+                        <div className="px-6 py-4 border-b border-gray-200">
+                            <h2 className="text-xl font-bold text-gray-900">Campaign Tracker</h2>
+                        </div>
+                        <div className="overflow-x-auto">
+                            <table className="min-w-full divide-y divide-gray-200">
+                                <thead className="bg-gray-50">
+                                    <tr>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Brand</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Campaign</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Objectives</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Platforms</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Budget</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Spend</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Owner</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stage</th>
+                                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="bg-white divide-y divide-gray-200">
+                                    {campaigns.map((campaign) => (
+                                        <tr 
+                                            key={campaign.id} 
+                                            className="hover:bg-gray-50 transition"
+                                        >
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className="font-medium text-gray-900">{campaign.brand}</span>
+                                            </td>
+                                            <td 
+                                                className="px-6 py-4 whitespace-nowrap cursor-pointer"
+                                                onClick={() => setSelectedCampaign(campaign)}
+                                            >
+                                                <div className="flex items-center">
+                                                    <span className="text-gray-900 hover:text-red-600">{campaign.name}</span>
+                                                    {campaign.document && (
+                                                        <i className="fas fa-paperclip ml-2 text-gray-400" title="Has document"></i>
+                                                    )}
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="flex flex-wrap gap-1">
+                                                    {campaign.objectives && campaign.objectives.map((obj, idx) => (
+                                                        <span key={idx} className="px-2 py-1 text-xs rounded-full bg-purple-100 text-purple-800">
+                                                            {obj}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <div className="flex flex-wrap gap-1">
+                                                    {campaign.platforms && campaign.platforms.map((plat, idx) => (
+                                                        <span key={idx} className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">
+                                                            {plat}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-gray-900">
+                                                {formatCurrency(campaign.budget)}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-gray-900">
+                                                {formatCurrency(campaign.spend)}
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <span className={`px-2 py-1 text-xs rounded-full ${
+                                                    campaign.status === 'Completed' ? 'bg-green-100 text-green-800' :
+                                                    campaign.status === 'Ongoing' ? 'bg-yellow-100 text-yellow-800' :
+                                                    campaign.status === 'Approved' ? 'bg-blue-100 text-blue-800' :
+                                                    campaign.status === 'Under Review' ? 'bg-purple-100 text-purple-800' :
+                                                    campaign.status === 'Rejected' ? 'bg-red-100 text-red-800' :
+                                                    'bg-gray-100 text-gray-800'
+                                                }`}>
+                                                    {campaign.status}
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap text-gray-600">
+                                                {campaign.owner}
+                                            </td>
+                                            <td 
+                                                className="px-6 py-4 whitespace-nowrap cursor-pointer"
+                                                onClick={() => setSelectedCampaign(campaign)}
+                                            >
+                                                <div className="flex items-center">
+                                                    <span className="text-sm text-gray-600">Stage {campaign.stage}/5</span>
+                                                    <i className="fas fa-chevron-right ml-2 text-gray-400"></i>
+                                                </div>
+                                            </td>
+                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                <div className="flex items-center gap-2">
+                                                    {campaign.document ? (
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                alert(`Downloading ${campaign.document.name}`);
+                                                            }}
+                                                            className="text-blue-600 hover:text-blue-800 transition"
+                                                            title="Download document"
+                                                        >
+                                                            <i className="fas fa-download"></i>
+                                                        </button>
+                                                    ) : (
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setSelectedForUpload(campaign.id);
+                                                                setShowUploadModal(true);
+                                                            }}
+                                                            className="text-gray-400 hover:text-gray-600 transition"
+                                                            title="Upload document"
+                                                        >
+                                                            <i className="fas fa-upload"></i>
+                                                        </button>
+                                                    )}
+                                                    
+                                                    {canApprove(campaign) && (
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                onQuickApprove(campaign.id);
+                                                            }}
+                                                            className="text-green-600 hover:text-green-800 transition"
+                                                            title="Approve"
+                                                        >
+                                                            <i className="fas fa-check-circle"></i>
+                                                        </button>
+                                                    )}
+                                                    
+                                                    {canReject(campaign) && (
+                                                        <button
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                const reason = prompt('Enter rejection reason:');
+                                                                if (reason) onQuickReject(campaign.id, reason);
+                                                            }}
+                                                            className="text-red-600 hover:text-red-800 transition"
+                                                            title="Reject"
+                                                        >
+                                                            <i className="fas fa-times-circle"></i>
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    
+                    {/* Upload Document Modal */}
+                    {showUploadModal && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                            <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
+                                <div className="flex justify-between items-center mb-4">
+                                    <h3 className="text-xl font-bold text-gray-900">Upload Document</h3>
+                                    <button
+                                        onClick={() => {
+                                            setShowUploadModal(false);
+                                            setUploadFile(null);
+                                        }}
+                                        className="text-gray-400 hover:text-gray-600"
+                                    >
+                                        <i className="fas fa-times text-xl"></i>
+                                    </button>
+                                </div>
+                                
+                                <div className="space-y-4">
+                                    <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
+                                        <i className="fas fa-cloud-upload-alt text-4xl text-gray-400 mb-3"></i>
+                                        <input
+                                            type="file"
+                                            onChange={handleFileSelect}
+                                            accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip"
+                                            className="w-full text-sm text-gray-500
+                                                file:mr-4 file:py-2 file:px-4
+                                                file:rounded-lg file:border-0
+                                                file:text-sm file:font-semibold
+                                                file:bg-red-50 file:text-red-700
+                                                hover:file:bg-red-100
+                                                cursor-pointer"
+                                        />
+                                        {uploadFile && (
+                                            <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
+                                                <p className="text-sm font-medium text-green-900">{uploadFile.name}</p>
+                                                <p className="text-xs text-green-600">{(uploadFile.size / 1024).toFixed(2)} KB</p>
+                                            </div>
+                                        )}
+                                    </div>
+                                    
+                                    <div className="flex gap-3">
+                                        <button
+                                            onClick={() => {
+                                                setShowUploadModal(false);
+                                                setUploadFile(null);
+                                            }}
+                                            className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            onClick={handleUploadSubmit}
+                                            disabled={!uploadFile}
+                                            className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition disabled:bg-gray-300 disabled:cursor-not-allowed"
+                                        >
+                                            <i className="fas fa-upload mr-2"></i>
+                                            Upload
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        }
+
+        function WorkflowView({ stages, campaigns, onCampaignClick }) {
+            const [selectedStage, setSelectedStage] = useState(1);
+
+            const stageDetails = {
+                1: {
+                    title: 'Campaign Briefing',
+                    actors: 'Brand Marketing Teams',
+                    process: [
+                        'Brand team communicates campaign intent',
+                        'Assigned digital rep receives request',
+                        'Campaign details logged in tracker'
+                    ]
+                },
+                2: {
+                    title: 'Team Response & Review',
+                    actors: 'Brand Digital Representatives',
+                    process: [
+                        'Validate brief completeness',
+                        'Check creative compliance',
+                        'Assess timeline feasibility',
+                        'Forward to central team'
+                    ]
+                },
+                3: {
+                    title: 'Central Approval',
+                    actors: 'Central Digital Team, Brand Leads, Finance',
+                    process: [
+                        'Consolidate requests across brands',
+                        'Review creative & targeting',
+                        'Validate budget vs ROI',
+                        'Provide approval'
+                    ]
+                },
+                4: {
+                    title: 'Execution & Optimization',
+                    actors: 'Ads Operations Team, Media Buyers',
+                    process: [
+                        'Set up campaigns in platforms',
+                        'Link UTM & dashboards',
+                        'Monitor weekly performance',
+                        'Conduct A/B testing'
+                    ]
+                },
+                5: {
+                    title: 'Reporting & Insights',
+                    actors: 'Central Digital Analytics Team',
+                    process: [
+                        'Weekly optimization reports',
+                        'Monthly consolidated reports',
+                        'Quarterly PCA analysis',
+                        'Share learnings & recommendations'
+                    ]
+                }
+            };
+
+            return (
+                <div className="space-y-8">
+                    {/* Workflow Diagram */}
+                    <div className="bg-white rounded-lg shadow p-8">
+                        <h2 className="text-2xl font-bold text-gray-900 mb-8">Campaign Workflow Process</h2>
+                        
+                        <div className="flex justify-between items-center mb-8">
+                            {stages.map((stage, index) => (
+                                <React.Fragment key={stage.id}>
+                                    <div 
+                                        className={`workflow-step flex-1 cursor-pointer ${
+                                            selectedStage === stage.id ? 'active-step' : ''
+                                        }`}
+                                        onClick={() => setSelectedStage(stage.id)}
+                                    >
+                                        <div className={`relative ${
+                                            stage.color === 'red' ? 'bg-red-600' : 'bg-gray-400'
+                                        } rounded-lg p-6 text-white text-center mx-2`}>
+                                            <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-white rounded-full w-12 h-12 flex items-center justify-center shadow-lg">
+                                                <span className={`text-xl font-bold ${
+                                                    stage.color === 'red' ? 'text-red-600' : 'text-gray-600'
+                                                }`}>
+                                                    {stage.id}
+                                                </span>
+                                            </div>
+                                            <div className="mt-4">
+                                                <i className={`fas ${stage.icon} text-3xl mb-2`}></i>
+                                                <h3 className="font-bold text-lg">{stage.name}</h3>
+                                                <p className="text-sm mt-1 opacity-90">{stage.description}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {index < stages.length - 1 && (
+                                        <div className="flex items-center">
+                                            <i className="fas fa-arrow-right text-gray-400 text-2xl"></i>
+                                        </div>
+                                    )}
+                                </React.Fragment>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Stage Details */}
+                    <div className="bg-white rounded-lg shadow p-8">
+                        <div className="flex items-center mb-6">
+                            <div className="bg-red-600 rounded-full w-12 h-12 flex items-center justify-center text-white text-xl font-bold mr-4">
+                                {selectedStage}
+                            </div>
+                            <div>
+                                <h3 className="text-2xl font-bold text-gray-900">{stageDetails[selectedStage].title}</h3>
+                                <p className="text-gray-600">
+                                    <i className="fas fa-users mr-2"></i>
+                                    {stageDetails[selectedStage].actors}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="mb-6">
+                            <h4 className="font-bold text-gray-900 mb-3">Process Steps:</h4>
+                            <ul className="space-y-2">
+                                {stageDetails[selectedStage].process.map((step, index) => (
+                                    <li key={index} className="flex items-start">
+                                        <i className="fas fa-check-circle text-green-500 mr-3 mt-1"></i>
+                                        <span className="text-gray-700">{step}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+
+                        <div>
+                            <h4 className="font-bold text-gray-900 mb-3">Campaigns in this Stage:</h4>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {campaigns.filter(c => c.stage === selectedStage).length > 0 ? (
+                                    campaigns.filter(c => c.stage === selectedStage).map(campaign => (
+                                        <div 
+                                            key={campaign.id} 
+                                            onClick={() => onCampaignClick(campaign)}
+                                            className="border border-gray-200 rounded-lg p-4 hover:border-red-300 hover:shadow-md cursor-pointer transition"
+                                        >
+                                            <div className="flex justify-between items-start mb-2">
+                                                <div>
+                                                    <h5 className="font-bold text-gray-900">{campaign.name}</h5>
+                                                    <p className="text-sm text-gray-600">{campaign.brand}</p>
+                                                </div>
+                                                <span className={`px-2 py-1 text-xs rounded-full ${
+                                                    campaign.status === 'Completed' ? 'bg-green-100 text-green-800' :
+                                                    campaign.status === 'Ongoing' ? 'bg-yellow-100 text-yellow-800' :
+                                                    campaign.status === 'Approved' ? 'bg-blue-100 text-blue-800' :
+                                                    campaign.status === 'Under Review' ? 'bg-purple-100 text-purple-800' :
+                                                    campaign.status === 'Rejected' ? 'bg-red-100 text-red-800' :
+                                                    'bg-gray-100 text-gray-800'
+                                                }`}>
+                                                    {campaign.status}
+                                                </span>
+                                            </div>
+                                            <div className="text-sm text-gray-600">
+                                                <p>Owner: {campaign.owner}</p>
+                                                <p>Platform: {campaign.platform}</p>
+                                                {campaign.document && (
+                                                    <p className="text-green-600 mt-1">
+                                                        <i className="fas fa-file-alt mr-1"></i>
+                                                        Document attached
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="mt-2 text-right">
+                                                <span className="text-xs text-blue-600">Click to view details →</span>
+                                            </div>
+                                        </div>
+                                    ))
+                                ) : (
+                                    <p className="text-gray-500 col-span-2">No campaigns in this stage</p>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function CreateCampaignView({ formData, handleInputChange, handleObjectiveChange, handlePlatformChange, handleFileUpload, handleSubmit, brands, objectives, platforms }) {
+            return (
+                <div className="max-w-3xl mx-auto">
+                    <div className="bg-white rounded-lg shadow p-8">
+                        <div className="mb-6">
+                            <h2 className="text-2xl font-bold text-gray-900">Create New Campaign</h2>
+                            <p className="text-gray-600 mt-1">Fill in the campaign details to initiate the workflow</p>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="space-y-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Brand *
+                                    </label>
+                                    <select
+                                        name="brand"
+                                        value={formData.brand}
+                                        onChange={handleInputChange}
+                                        required
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                    >
+                                        <option value="">Select Brand</option>
+                                        {brands.map(brand => (
+                                            <option key={brand} value={brand}>{brand}</option>
+                                        ))}
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Campaign Name *
+                                    </label>
+                                    <input
+                                        type="text"
+                                        name="name"
+                                        value={formData.name}
+                                        onChange={handleInputChange}
+                                        required
+                                        placeholder="e.g., Summer Sale 2024"
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-3">
+                                        Objectives * <span className="text-xs text-gray-500">(Select all that apply)</span>
+                                    </label>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3 p-4 border border-gray-300 rounded-lg bg-gray-50">
+                                        {objectives.map((objective) => (
+                                            <label
+                                                key={objective}
+                                                className="flex items-center space-x-2 cursor-pointer hover:bg-white p-2 rounded transition"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={formData.objectives.includes(objective)}
+                                                    onChange={() => handleObjectiveChange(objective)}
+                                                    className="w-4 h-4 text-red-600 border-gray-300 rounded focus:ring-red-500"
+                                                />
+                                                <span className="text-sm text-gray-700">{objective}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                    {formData.objectives.length > 0 && (
+                                        <div className="mt-2 flex flex-wrap gap-1">
+                                            <span className="text-xs text-gray-600">Selected:</span>
+                                            {formData.objectives.map((obj, idx) => (
+                                                <span key={idx} className="px-2 py-1 text-xs rounded-full bg-purple-100 text-purple-800">
+                                                    {obj}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-3">
+                                        Platforms * <span className="text-xs text-gray-500">(Select all that apply)</span>
+                                    </label>
+                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3 p-4 border border-gray-300 rounded-lg bg-gray-50">
+                                        {platforms.map((platform) => (
+                                            <label
+                                                key={platform}
+                                                className="flex items-center space-x-2 cursor-pointer hover:bg-white p-2 rounded transition"
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={formData.platforms.includes(platform)}
+                                                    onChange={() => handlePlatformChange(platform)}
+                                                    className="w-4 h-4 text-red-600 border-gray-300 rounded focus:ring-red-500"
+                                                />
+                                                <span className="text-sm text-gray-700">{platform}</span>
+                                            </label>
+                                        ))}
+                                    </div>
+                                    {formData.platforms.length > 0 && (
+                                        <div className="mt-2 flex flex-wrap gap-1">
+                                            <span className="text-xs text-gray-600">Selected:</span>
+                                            {formData.platforms.map((plat, idx) => (
+                                                <span key={idx} className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">
+                                                    {plat}
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Start Date *
+                                    </label>
+                                    <input
+                                        type="date"
+                                        name="startDate"
+                                        value={formData.startDate}
+                                        onChange={handleInputChange}
+                                        required
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        End Date *
+                                    </label>
+                                    <input
+                                        type="date"
+                                        name="endDate"
+                                        value={formData.endDate}
+                                        onChange={handleInputChange}
+                                        required
+                                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    Budget (NGN) *
+                                </label>
+                                <input
+                                    type="number"
+                                    name="budget"
+                                    value={formData.budget}
+                                    onChange={handleInputChange}
+                                    required
+                                    placeholder="e.g., 500000"
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    Target Audience
+                                </label>
+                                <textarea
+                                    name="targetAudience"
+                                    value={formData.targetAudience}
+                                    onChange={handleInputChange}
+                                    rows="3"
+                                    placeholder="Demographics, location, interests..."
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-2">
+                                    Creative Assets
+                                </label>
+                                <textarea
+                                    name="creativeAssets"
+                                    value={formData.creativeAssets}
+                                    onChange={handleInputChange}
+                                    rows="3"
+                                    placeholder="Description of visuals, captions, hashtags..."
+                                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                />
+                            </div>
+
+                            <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 bg-gray-50">
+                                <label className="block text-sm font-medium text-gray-700 mb-3">
+                                    <i className="fas fa-upload mr-2"></i>
+                                    Upload Campaign Document (Brief, Creative Assets, etc.)
+                                </label>
+                                <input
+                                    type="file"
+                                    onChange={handleFileUpload}
+                                    accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.zip"
+                                    className="w-full text-sm text-gray-500
+                                        file:mr-4 file:py-2 file:px-4
+                                        file:rounded-lg file:border-0
+                                        file:text-sm file:font-semibold
+                                        file:bg-red-50 file:text-red-700
+                                        hover:file:bg-red-100
+                                        cursor-pointer"
+                                />
+                                {formData.uploadedDoc && (
+                                    <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-lg">
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center">
+                                                <i className="fas fa-file-alt text-green-600 mr-2"></i>
+                                                <div>
+                                                    <p className="text-sm font-medium text-green-900">{formData.uploadedDoc.name}</p>
+                                                    <p className="text-xs text-green-600">
+                                                        {(formData.uploadedDoc.size / 1024).toFixed(2)} KB
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <i className="fas fa-check-circle text-green-600 text-xl"></i>
+                                        </div>
+                                    </div>
+                                )}
+                                <p className="text-xs text-gray-500 mt-2">
+                                    Accepted formats: PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, JPG, PNG, ZIP (Max 10MB)
+                                </p>
+                            </div>
+
+                            <div className="flex gap-4">
+                                <button
+                                    type="submit"
+                                    className="flex-1 bg-red-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-red-700 transition"
+                                >
+                                    <i className="fas fa-paper-plane mr-2"></i>
+                                    Submit Campaign Request
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            );
+        }
+
+        function LoginPage({ onLogin }) {
+            const [username, setUsername] = useState('');
+            const [password, setPassword] = useState('');
+            const [role, setRole] = useState('brand');
+
+            const handleSubmit = (e) => {
+                e.preventDefault();
+                if (username && password) {
+                    onLogin(username, password, role);
+                }
+            };
+
+            const demoUsers = [
+                { role: 'brand', name: 'Brand Team', desc: 'Create and submit campaigns' },
+                { role: 'digital_rep', name: 'Digital Rep', desc: 'Review and forward campaigns' },
+                { role: 'central', name: 'Central Team', desc: 'Approve or reject campaigns' },
+                { role: 'ads_ops', name: 'Ads Operations', desc: 'Execute approved campaigns' },
+                { role: 'admin', name: 'Administrator', desc: 'Full access to all features' }
+            ];
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-red-50 to-gray-100 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden">
+                        <div className="grid grid-cols-1 md:grid-cols-2">
+                            {/* Left Side - Branding */}
+                            <div className="bg-red-600 p-12 text-white flex flex-col justify-center">
+                                <div className="mb-8">
+                                    <i className="fas fa-bullhorn text-6xl mb-4"></i>
+                                    <h1 className="text-4xl font-bold mb-2">Tolaram Digital</h1>
+                                    <p className="text-red-100 text-lg">Campaign Workflow Management System</p>
+                                </div>
+                                <div className="space-y-4">
+                                    <div className="flex items-start">
+                                        <i className="fas fa-check-circle mr-3 mt-1"></i>
+                                        <div>
+                                            <h3 className="font-semibold">Streamlined Workflow</h3>
+                                            <p className="text-red-100 text-sm">5-stage approval process</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start">
+                                        <i className="fas fa-check-circle mr-3 mt-1"></i>
+                                        <div>
+                                            <h3 className="font-semibold">Document Management</h3>
+                                            <p className="text-red-100 text-sm">Upload and track campaign assets</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex items-start">
+                                        <i className="fas fa-check-circle mr-3 mt-1"></i>
+                                        <div>
+                                            <h3 className="font-semibold">Real-time Tracking</h3>
+                                            <p className="text-red-100 text-sm">Monitor campaigns from brief to reporting</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Right Side - Login Form */}
+                            <div className="p-12">
+                                <h2 className="text-3xl font-bold text-gray-900 mb-2">Welcome Back</h2>
+                                <p className="text-gray-600 mb-8">Sign in to manage your campaigns</p>
+
+                                <form onSubmit={handleSubmit} className="space-y-6">
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Username
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={username}
+                                            onChange={(e) => setUsername(e.target.value)}
+                                            placeholder="Enter your username"
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Password
+                                        </label>
+                                        <input
+                                            type="password"
+                                            value={password}
+                                            onChange={(e) => setPassword(e.target.value)}
+                                            placeholder="Enter your password"
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                                            Role
+                                        </label>
+                                        <select
+                                            value={role}
+                                            onChange={(e) => setRole(e.target.value)}
+                                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
+                                        >
+                                            {demoUsers.map(user => (
+                                                <option key={user.role} value={user.role}>
+                                                    {user.name} - {user.desc}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <button
+                                        type="submit"
+                                        className="w-full bg-red-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-red-700 transition transform hover:scale-105"
+                                    >
+                                        <i className="fas fa-sign-in-alt mr-2"></i>
+                                        Sign In
+                                    </button>
+                                </form>
+
+                                <div className="mt-8 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <p className="text-sm text-blue-800 mb-2">
+                                        <i className="fas fa-info-circle mr-2"></i>
+                                        <strong>Demo Mode</strong>
+                                    </p>
+                                    <p className="text-xs text-blue-700">
+                                        Enter any username and password. Select a role to see role-specific features.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function CampaignDetailModal({ campaign, onClose, onApprove, onReject, formatCurrency, currentUser }) {
+            const [rejectionReason, setRejectionReason] = useState('');
+            const [showRejectForm, setShowRejectForm] = useState(false);
+
+            const canApprove = () => {
+                if (!currentUser || campaign.status === 'Rejected' || campaign.stage >= 5) return false;
+                
+                if (currentUser.role === 'admin') return true;
+                if (currentUser.role === 'digital_rep' && campaign.stage === 1) return true;
+                if (currentUser.role === 'central' && campaign.stage === 2) return true;
+                if (currentUser.role === 'ads_ops' && campaign.stage === 3) return true;
+                
+                return false;
+            };
+
+            const canReject = () => {
+                if (!currentUser || campaign.status === 'Rejected' || campaign.stage >= 4) return false;
+                
+                if (currentUser.role === 'admin') return true;
+                if (currentUser.role === 'digital_rep' && campaign.stage === 1) return true;
+                if (currentUser.role === 'central' && campaign.stage === 2) return true;
+                
+                return false;
+            };
+
+            const canApproveNow = canApprove();
+            const canRejectNow = canReject();
+
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+                        {/* Header */}
+                        <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex justify-between items-center">
+                            <div>
+                                <h2 className="text-2xl font-bold text-gray-900">{campaign.name}</h2>
+                                <p className="text-sm text-gray-600">{campaign.brand}</p>
+                            </div>
+                            <button
+                                onClick={onClose}
+                                className="text-gray-400 hover:text-gray-600 transition"
+                            >
+                                <i className="fas fa-times text-2xl"></i>
+                            </button>
+                        </div>
+
+                        {/* Content */}
+                        <div className="p-6 space-y-6">
+                            {/* Status Badge */}
+                            <div className="flex items-center justify-between">
+                                <span className={`px-4 py-2 text-sm rounded-full font-medium ${
+                                    campaign.status === 'Completed' ? 'bg-green-100 text-green-800' :
+                                    campaign.status === 'Ongoing' ? 'bg-yellow-100 text-yellow-800' :
+                                    campaign.status === 'Approved' ? 'bg-blue-100 text-blue-800' :
+                                    campaign.status === 'Under Review' ? 'bg-purple-100 text-purple-800' :
+                                    campaign.status === 'Rejected' ? 'bg-red-100 text-red-800' :
+                                    'bg-gray-100 text-gray-800'
+                                }`}>
+                                    <i className="fas fa-circle text-xs mr-2"></i>
+                                    {campaign.status}
+                                </span>
+                                <div className="text-right">
+                                    <p className="text-sm text-gray-600">Workflow Stage</p>
+                                    <p className="text-lg font-bold text-red-600">Stage {campaign.stage} of 5</p>
+                                </div>
+                            </div>
+
+                            {/* Campaign Details Grid */}
+                            <div className="grid grid-cols-2 gap-6">
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500">Objectives</label>
+                                    <div className="flex flex-wrap gap-1 mt-1">
+                                        {campaign.objectives && campaign.objectives.map((obj, idx) => (
+                                            <span key={idx} className="px-2 py-1 text-xs rounded-full bg-purple-100 text-purple-800">
+                                                {obj}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500">Platforms</label>
+                                    <div className="flex flex-wrap gap-1 mt-1">
+                                        {campaign.platforms && campaign.platforms.map((plat, idx) => (
+                                            <span key={idx} className="px-2 py-1 text-xs rounded-full bg-blue-100 text-blue-800">
+                                                {plat}
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500">Start Date</label>
+                                    <p className="text-gray-900 font-medium">{campaign.startDate}</p>
+                                </div>
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500">End Date</label>
+                                    <p className="text-gray-900 font-medium">{campaign.endDate}</p>
+                                </div>
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500">Budget</label>
+                                    <p className="text-gray-900 font-bold text-lg">{formatCurrency(campaign.budget)}</p>
+                                </div>
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500">Spend</label>
+                                    <p className="text-gray-900 font-bold text-lg">{formatCurrency(campaign.spend)}</p>
+                                </div>
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500">Campaign Owner</label>
+                                    <p className="text-gray-900 font-medium">{campaign.owner}</p>
+                                </div>
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500">Remaining Budget</label>
+                                    <p className="text-green-600 font-bold text-lg">
+                                        {formatCurrency(campaign.budget - campaign.spend)}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Target Audience */}
+                            {campaign.targetAudience && (
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500 block mb-2">Target Audience</label>
+                                    <p className="text-gray-700 bg-gray-50 p-3 rounded-lg">{campaign.targetAudience}</p>
+                                </div>
+                            )}
+
+                            {/* Creative Assets */}
+                            {campaign.creativeAssets && (
+                                <div>
+                                    <label className="text-sm font-medium text-gray-500 block mb-2">Creative Assets</label>
+                                    <p className="text-gray-700 bg-gray-50 p-3 rounded-lg">{campaign.creativeAssets}</p>
+                                </div>
+                            )}
+
+                            {/* Uploaded Document */}
+                            {campaign.document && (
+                                <div className="border-2 border-green-200 rounded-lg p-4 bg-green-50">
+                                    <label className="text-sm font-medium text-green-700 block mb-2">
+                                        <i className="fas fa-file-alt mr-2"></i>
+                                        Uploaded Document
+                                    </label>
+                                    <div className="flex items-center justify-between">
+                                        <div>
+                                            <p className="text-gray-900 font-medium">{campaign.document.name}</p>
+                                            <p className="text-sm text-gray-600">
+                                                {(campaign.document.size / 1024).toFixed(2)} KB • {campaign.document.type || 'Unknown type'}
+                                            </p>
+                                        </div>
+                                        <button className="text-green-600 hover:text-green-700 font-medium text-sm">
+                                            <i className="fas fa-download mr-1"></i>
+                                            Download
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Rejection Reason (if rejected) */}
+                            {campaign.status === 'Rejected' && campaign.rejectionReason && (
+                                <div className="border-2 border-red-200 rounded-lg p-4 bg-red-50">
+                                    <label className="text-sm font-medium text-red-700 block mb-2">
+                                        <i className="fas fa-exclamation-circle mr-2"></i>
+                                        Rejection Reason
+                                    </label>
+                                    <p className="text-gray-900">{campaign.rejectionReason}</p>
+                                </div>
+                            )}
+
+                            {/* Rejection Form */}
+                            {showRejectForm && (
+                                <div className="border-2 border-red-200 rounded-lg p-4 bg-red-50">
+                                    <label className="text-sm font-medium text-red-700 block mb-2">
+                                        Rejection Reason *
+                                    </label>
+                                    <textarea
+                                        value={rejectionReason}
+                                        onChange={(e) => setRejectionReason(e.target.value)}
+                                        rows="3"
+                                        placeholder="Please provide a reason for rejecting this campaign..."
+                                        className="w-full px-3 py-2 border border-red-300 rounded-lg focus:ring-2 focus:ring-red-500"
+                                    />
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Footer Actions */}
+                        <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 flex justify-between items-center">
+                            <button
+                                onClick={onClose}
+                                className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition font-medium"
+                            >
+                                Close
+                            </button>
+                            <div className="flex gap-3">
+                                {canRejectNow && !showRejectForm && (
+                                    <button
+                                        onClick={() => setShowRejectForm(true)}
+                                        className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium"
+                                    >
+                                        <i className="fas fa-times-circle mr-2"></i>
+                                        Reject
+                                    </button>
+                                )}
+                                {showRejectForm && (
+                                    <>
+                                        <button
+                                            onClick={() => {
+                                                setShowRejectForm(false);
+                                                setRejectionReason('');
+                                            }}
+                                            className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition font-medium"
+                                        >
+                                            Cancel
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                if (rejectionReason.trim()) {
+                                                    onReject(campaign.id, rejectionReason);
+                                                } else {
+                                                    alert('Please provide a rejection reason');
+                                                }
+                                            }}
+                                            className="px-6 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition font-medium"
+                                        >
+                                            <i className="fas fa-ban mr-2"></i>
+                                            Confirm Rejection
+                                        </button>
+                                    </>
+                                )}
+                                {canApproveNow && !showRejectForm && (
+                                    <button
+                                        onClick={() => onApprove(campaign.id)}
+                                        className="px-6 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition font-medium"
+                                    >
+                                        <i className="fas fa-check-circle mr-2"></i>
+                                        {campaign.stage === 1 ? 'Review & Forward' :
+                                         campaign.stage === 2 ? 'Approve Campaign' :
+                                         campaign.stage === 3 ? 'Start Execution' :
+                                         'Move to Next Stage'}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
